@@ -1,6 +1,6 @@
 import { MessageSquare, UserPlus, Users, X } from "@/components/icons";
-import { useCallback, useState } from "react";
-import { Modal, View } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { Modal, Platform, View } from "react-native";
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
@@ -84,6 +84,35 @@ function NewChatSheet({
     [onClose, onOpenConversation],
   );
 
+  /*
+   * A created group closes two stacked sheets, and on iOS they must close one
+   * after the other. Dismissing this sheet while the group sheet above it is
+   * still sliding away makes UIKit drop the second dismissal: React unmounts
+   * this sheet's content but its native page sheet stays up, a blank white
+   * card over the new thread that nothing can close. So the group's id waits
+   * here until the group sheet reports it has gone, and only then does this
+   * sheet close and the thread open. Android draws each Modal as its own
+   * dialog and has no such race, so it opens at once.
+   */
+  const pendingGroupId = useRef<string | null>(null);
+
+  const groupCreated = useCallback(
+    (conversationId: string) => {
+      if (Platform.OS === "ios") {
+        pendingGroupId.current = conversationId;
+        return;
+      }
+      open(conversationId);
+    },
+    [open],
+  );
+
+  const groupSheetDismissed = useCallback(() => {
+    const conversationId = pendingGroupId.current;
+    pendingGroupId.current = null;
+    if (conversationId) open(conversationId);
+  }, [open]);
+
   const view = useContactDirectory(user, open);
   const isCustomer = user?.role === "customer";
   // The API gates Group creation on `create_groups` for Admins and Agents alike.
@@ -150,7 +179,8 @@ function NewChatSheet({
         <NewGroupSheet
           visible={groupOpen}
           onClose={() => setGroupOpen(false)}
-          onCreated={open}
+          onCreated={groupCreated}
+          onDismiss={groupSheetDismissed}
         />
       ) : null}
     </View>

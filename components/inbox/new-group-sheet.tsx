@@ -42,15 +42,18 @@ type NewGroupSheetProps = {
   onClose: () => void;
   /** Handed the new group's id, so the caller can open it. */
   onCreated: (conversationId: string) => void;
+  /** iOS only: the sheet has finished sliding away. */
+  onDismiss?: () => void;
 };
 
-export function NewGroupSheet({ visible, onClose, onCreated }: NewGroupSheetProps) {
+export function NewGroupSheet({ visible, onClose, onCreated, onDismiss }: NewGroupSheetProps) {
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={onClose}
+      onDismiss={onDismiss}
     >
       {/* Its own window, so its own inset provider — see NewChatModal. */}
       <SafeAreaProvider>
@@ -64,7 +67,10 @@ function memberKey(item: OrganizationMember) {
   return item.id;
 }
 
-function GroupForm({ onClose, onCreated }: Omit<NewGroupSheetProps, "visible">) {
+function GroupForm({
+  onClose,
+  onCreated,
+}: Omit<NewGroupSheetProps, "visible" | "onDismiss">) {
   const insets = useSafeAreaInsets();
   const { addConversation, reload } = useConversationInbox();
 
